@@ -6,6 +6,7 @@ ground-truth-aligned expert for that rule)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Optional
 
 import torch
 import torch.nn.functional as F
@@ -41,6 +42,8 @@ class TrainResult:
     ece: float = 0.0
     ece_table: list[dict] = field(default_factory=list)
     temperature: float = 1.0
+    top_k: Optional[int] = None
+    final_aux_loss: float = 0.0  # load-balancing loss on the test split; 0 when top_k is None
 
 
 @torch.no_grad()
@@ -64,6 +67,8 @@ def train_router(
     n_train: int = 4000,
     n_val: int = 500,
     n_test: int = 500,
+    top_k: Optional[int] = None,
+    aux_loss_weight: float = 0.01,
     log=None,
 ) -> TrainResult:
     if router_name not in ROUTER_REGISTRY:
@@ -78,10 +83,11 @@ def train_router(
     router_factory = ROUTER_REGISTRY[router_name]
     model = MoEModel(
         vocab_size=VOCAB_SIZE, num_experts=NUM_RULES, router_factory=router_factory, seq_len=SEQ_LEN,
+        top_k=top_k,
     ).to(device)
     opt = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=lr)
 
-    result = TrainResult(router_name=router_name, seed=seed, epochs=epochs)
+    result = TrainResult(router_name=router_name, seed=seed, epochs=epochs, top_k=top_k)
 
     for epoch in range(epochs):
         model.train()
@@ -90,8 +96,8 @@ def train_router(
         for batch in train_loader:
             input_ids = batch["input_ids"].to(device)
             target = batch["target"].to(device)
-            logits, _ = model(input_ids)
-            loss = F.cross_entropy(logits, target)
+            logits, _, aux_loss = model(input_ids)
+            loss = F.cross_entropy(logits, target) + aux_loss_weight * aux_loss
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -117,17 +123,19 @@ def train_router(
     model.eval()
     test_loader = DataLoader(test_ds, batch_size=256, shuffle=False, collate_fn=collate)
     total_loss = total_correct = total_n = 0
+    aux_loss_sum = 0.0
     all_top_expert, all_rule_id, all_confidence, all_abstained = [], [], [], []
     with torch.no_grad():
         for batch in test_loader:
             input_ids = batch["input_ids"].to(device)
             target = batch["target"].to(device)
             rule_id = batch["rule_id"].to(device)
-            logits, router_out = model(input_ids)
+            logits, router_out, aux_loss = model(input_ids)
             loss = F.cross_entropy(logits, target, reduction="sum")
             total_loss += loss.item()
             total_correct += (logits.argmax(dim=-1) == target).sum().item()
             total_n += input_ids.shape[0]
+            aux_loss_sum += aux_loss.item() * input_ids.shape[0]
             all_top_expert.append(router_out.top_expert)
             all_rule_id.append(rule_id)
             all_confidence.append(router_out.confidence)
@@ -135,6 +143,7 @@ def train_router(
 
     result.test_loss = total_loss / total_n
     result.test_accuracy = total_correct / total_n
+    result.final_aux_loss = aux_loss_sum / total_n
 
     top_expert = torch.cat(all_top_expert)
     rule_id = torch.cat(all_rule_id)

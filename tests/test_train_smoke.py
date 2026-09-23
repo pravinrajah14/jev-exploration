@@ -43,6 +43,26 @@ def test_jev_decoupled_trains_and_calibrates():
     assert 0.0 <= result.ece <= 1.0
 
 
+def test_hard_top1_routing_trains_end_to_end():
+    result = train_router("standard", seed=0, top_k=1, **SMOKE_CONFIG)
+    assert result.train_losses[-1] < result.train_losses[0]
+    assert result.test_accuracy > 0.25
+    assert result.top_k == 1
+    assert 1.0 - 1e-4 <= result.final_aux_loss <= 4.0 + 1e-4  # Switch-style loss range for 4 experts
+
+
+def test_hard_routing_combines_with_decoupled_calibration():
+    """The actual compound question this project is testing: does hard
+    routing work together with jev_decoupled's calibration fix, or does it
+    break something about the abstain/calibration machinery."""
+    result = train_router("jev_decoupled", seed=0, top_k=1, **SMOKE_CONFIG)
+    assert result.train_losses[-1] < result.train_losses[0]
+    assert result.test_accuracy > 0.25
+    assert result.temperature != 1.0  # calibration still ran
+    assert 0.0 <= result.ece <= 1.0
+    assert 0.0 <= result.abstain_rate <= 1.0
+
+
 def test_unknown_router_name_rejected():
     import pytest
     with pytest.raises(ValueError):

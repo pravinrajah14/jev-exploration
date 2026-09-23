@@ -27,6 +27,8 @@ DEFAULT_CONFIG = {
     "n_train": 4000,
     "n_val": 500,
     "n_test": 500,
+    "top_k": None,  # None = soft mixing (original behavior); 1 or 2 = hard top-k routing
+    "aux_loss_weight": 0.01,
 }
 
 
@@ -38,10 +40,12 @@ def load_config(args: argparse.Namespace) -> tuple[dict, str]:
         name = Path(args.config).stem
 
     # CLI flags override the config file when explicitly passed.
-    for key in ("seeds", "epochs", "n_train", "n_val", "n_test"):
+    for key in ("seeds", "epochs", "n_train", "n_val", "n_test", "top_k"):
         cli_value = getattr(args, key)
         if cli_value is not None:
             config[key] = cli_value
+    if args.aux_loss_weight is not None:
+        config["aux_loss_weight"] = args.aux_loss_weight
     if args.routers:
         config["routers"] = [r.strip() for r in args.routers.split(",") if r.strip()]
 
@@ -57,6 +61,8 @@ def main() -> int:
     parser.add_argument("--n-train", type=int, default=None)
     parser.add_argument("--n-val", type=int, default=None)
     parser.add_argument("--n-test", type=int, default=None)
+    parser.add_argument("--top-k", type=int, default=None, help="hard-route to top-k experts instead of soft mixing (unset = soft, the original behavior)")
+    parser.add_argument("--aux-loss-weight", type=float, default=None, help="load-balancing loss coefficient, only used when --top-k is set (default 0.01)")
     parser.add_argument("--device", default=None, help="cpu/mps/cuda (default: auto-detect)")
     args = parser.parse_args()
 
@@ -75,6 +81,7 @@ def main() -> int:
             result = train_router(
                 router_name, seed=seed, epochs=config["epochs"],
                 n_train=config["n_train"], n_val=config["n_val"], n_test=config["n_test"],
+                top_k=config["top_k"], aux_loss_weight=config["aux_loss_weight"],
                 device=args.device, log=lambda m: print(f"  {m}"),
             )
             results_by_router[router_name].append(result)
