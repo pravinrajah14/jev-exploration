@@ -1,0 +1,50 @@
+{
+  "config": {
+    "routers": [
+      "standard",
+      "standard_calibrated",
+      "jev",
+      "jev_decoupled"
+    ],
+    "seeds": 3,
+    "epochs": 20,
+    "n_train": 4000,
+    "n_val": 500,
+    "n_test": 500
+  },
+  "summary": {
+    "standard": {
+      "n": 3,
+      "accuracy_mean": 0.9973333333333333,
+      "purity_mean": 0.3140000104904175,
+      "abstain_mean": 0.0,
+      "ece_mean": 0.4495270108779271,
+      "temperature_mean": 1.0
+    },
+    "standard_calibrated": {
+      "n": 3,
+      "accuracy_mean": 0.9313333333333333,
+      "purity_mean": 0.31466667850812274,
+      "abstain_mean": 0.0,
+      "ece_mean": 0.13601096384227276,
+      "temperature_mean": 4.075908104578654
+    },
+    "jev": {
+      "n": 3,
+      "accuracy_mean": 0.93,
+      "purity_mean": 0.3086666663487752,
+      "abstain_mean": 0.04066666650275389,
+      "ece_mean": 0.1079499347805977,
+      "temperature_mean": 4.124340534210205
+    },
+    "jev_decoupled": {
+      "n": 3,
+      "accuracy_mean": 0.9973333333333333,
+      "purity_mean": 0.30533333619435626,
+      "abstain_mean": 0.038666668658455215,
+      "ece_mean": 0.11538214965661368,
+      "temperature_mean": 4.120012442270915
+    }
+  },
+  "timestamp": "2026-09-22T18:06:21"
+}

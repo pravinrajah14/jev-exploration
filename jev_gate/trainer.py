@@ -14,7 +14,7 @@ from torch.utils.data import DataLoader
 from jev_gate.data import NUM_RULES, SEQ_LEN, VOCAB_SIZE, collate, make_splits
 from jev_gate.metrics import best_expert_alignment, expected_calibration_error
 from jev_gate.model import MoEModel
-from jev_gate.routers import JevStyleGate, ROUTER_REGISTRY
+from jev_gate.routers import CALIBRATED_ROUTERS, ROUTER_REGISTRY
 
 DEFAULT_BATCH_SIZE = 64
 
@@ -102,10 +102,12 @@ def train_router(
         if log:
             log(f"  epoch {epoch + 1}/{epochs}  loss={avg_loss:.4f}")
 
-    # Post-hoc calibration for the Jev-style gate, on a held-out split the
-    # model never trained on -- never for StandardGate, which has no
-    # calibration mechanism to fit.
-    if isinstance(model.router, JevStyleGate):
+    # Post-hoc calibration on a held-out split the model never trained on --
+    # only for configs registered as calibrated (see CALIBRATED_ROUTERS in
+    # routers.py). "standard" deliberately skips this to stay a clean
+    # no-calibration control; "standard_calibrated" and both jev configs
+    # apply it identically via the same _fit_temperature routine.
+    if router_name in CALIBRATED_ROUTERS:
         model.eval()
         h_val, rule_val = _collect_hidden_states(model, val_ds, device)
         model.router.fit_temperature(h_val, rule_val)

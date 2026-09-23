@@ -25,6 +25,24 @@ def test_jev_gate_trains_and_calibrates():
     assert 0.0 <= result.ece <= 1.0
 
 
+def test_standard_calibrated_trains_and_calibrates():
+    result = train_router("standard_calibrated", seed=0, **SMOKE_CONFIG)
+    assert result.train_losses[-1] < result.train_losses[0]
+    assert result.test_accuracy > 0.25
+    assert result.abstain_rate == 0.0  # no abstain option, same as plain standard
+    assert result.temperature != 1.0  # calibration actually ran
+    assert 0.0 <= result.ece <= 1.0
+
+
+def test_jev_decoupled_trains_and_calibrates():
+    result = train_router("jev_decoupled", seed=0, **SMOKE_CONFIG)
+    assert result.train_losses[-1] < result.train_losses[0]
+    assert result.test_accuracy > 0.25
+    assert 0.0 <= result.abstain_rate <= 1.0
+    assert result.temperature != 1.0
+    assert 0.0 <= result.ece <= 1.0
+
+
 def test_unknown_router_name_rejected():
     import pytest
     with pytest.raises(ValueError):

@@ -1,5 +1,5 @@
 {
-  "routers": ["standard", "jev"],
+  "routers": ["standard", "standard_calibrated", "jev", "jev_decoupled"],
   "seeds": 1,
   "epochs": 8,
   "n_train": 800,

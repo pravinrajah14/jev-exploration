@@ -80,3 +80,65 @@ def test_fit_temperature_does_not_change_argmax_predictions():
         post_argmax = (gate.linear(h)[:, :4] / gate.temperature).argmax(dim=-1)
 
     assert torch.equal(pre_argmax, post_argmax)
+
+
+def test_standard_gate_fit_temperature_reduces_nll():
+    torch.manual_seed(0)
+    gate = StandardGate(hidden_dim=8, num_experts=3)
+    n = 200
+    rule_id = torch.randint(0, 3, (n,))
+    h = torch.randn(n, 8) * 0.1
+    h[torch.arange(n), rule_id] += 3.0
+
+    import torch.nn.functional as F
+    with torch.no_grad():
+        pre_nll = F.cross_entropy(gate.linear(h), rule_id).item()
+
+    gate.fit_temperature(h, rule_id, steps=100)
+
+    with torch.no_grad():
+        post_nll = F.cross_entropy(gate.linear(h) / gate.temperature, rule_id).item()
+
+    assert post_nll <= pre_nll + 1e-4
+    assert gate.temperature.item() > 0
+
+
+def test_decoupled_gate_routing_decisions_are_temperature_invariant():
+    """The whole point of decouple=True: fitting a large/small temperature
+    must not change which expert wins or whether the gate abstains --
+    dividing every logit by the same positive constant can't change an
+    argmax or a pairwise >-comparison. If this ever fails, decoupling is
+    broken and confidence would be reported for a different decision than
+    the one actually made."""
+    torch.manual_seed(2)
+    gate = JevStyleGate(hidden_dim=6, num_experts=4, decouple=True)
+    h = torch.randn(30, 6)
+
+    with torch.no_grad():
+        out_before = gate(h)
+        gate.temperature.fill_(0.01)  # extreme temperature
+        out_after = gate(h)
+
+    assert torch.equal(out_before.top_expert, out_after.top_expert)
+    assert torch.equal(out_before.abstained, out_after.abstained)
+    assert torch.allclose(out_before.mix_weights, out_after.mix_weights, atol=1e-5)
+    # But the *reported confidence* is free to change with temperature --
+    # that's the entire mechanism decoupling is supposed to isolate.
+    assert not torch.allclose(out_before.confidence, out_after.confidence, atol=1e-4)
+
+
+def test_coupled_gate_mixture_does_change_with_temperature():
+    """Sanity check on the *other* side of the comparison: decouple=False
+    (the original "jev" config) should NOT be temperature-invariant --
+    confirming the two configs are actually behaviorally different, not
+    just differently named."""
+    torch.manual_seed(2)
+    gate = JevStyleGate(hidden_dim=6, num_experts=4, decouple=False)
+    h = torch.randn(30, 6)
+
+    with torch.no_grad():
+        out_before = gate(h)
+        gate.temperature.fill_(0.01)
+        out_after = gate(h)
+
+    assert not torch.allclose(out_before.mix_weights, out_after.mix_weights, atol=1e-3)
