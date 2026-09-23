@@ -1,0 +1,32 @@
+{
+  "config": {
+    "routers": [
+      "standard",
+      "jev"
+    ],
+    "seeds": 3,
+    "epochs": 20,
+    "n_train": 4000,
+    "n_val": 500,
+    "n_test": 500
+  },
+  "summary": {
+    "standard": {
+      "n": 3,
+      "accuracy_mean": 0.9973333333333333,
+      "purity_mean": 0.31466667850812274,
+      "abstain_mean": 0.0,
+      "ece_mean": 0.4510352883835633,
+      "temperature_mean": 1.0
+    },
+    "jev": {
+      "n": 3,
+      "accuracy_mean": 0.934,
+      "purity_mean": 0.30666666229565936,
+      "abstain_mean": 0.05066666752099991,
+      "ece_mean": 0.11049961164593697,
+      "temperature_mean": 4.123163223266602
+    }
+  },
+  "timestamp": "2026-09-22T17:39:57"
+}

@@ -1,0 +1,22 @@
+[project]
+name = "jev-gate"
+version = "0.1.0"
+description = "Small MoE transformer with a swappable router: standard softmax gate vs. a Jev-style calibrated typed-decision gate"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["jev_gate*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

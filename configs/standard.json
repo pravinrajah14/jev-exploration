@@ -1,0 +1,8 @@
+{
+  "routers": ["standard"],
+  "seeds": 3,
+  "epochs": 20,
+  "n_train": 4000,
+  "n_val": 500,
+  "n_test": 500
+}
