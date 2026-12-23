@@ -1,13 +1,4 @@
-"""Hard top-k expert selection and the load-balancing auxiliary loss that
-makes it actually train toward specialization instead of collapsing onto
-one expert.
-
-Both operate on whatever a Router already returns (`RouterOutput.mix_weights`)
-rather than living inside the Router classes -- hard-vs-soft mixing is a
-property of how MoEModel combines expert outputs, orthogonal to which router
-produced the probabilities. Every existing router (StandardGate,
-JevStyleGate, coupled or decoupled) works with this unchanged.
-"""
+"""Hard top-k weights and pre-deferral load balancing."""
 
 from __future__ import annotations
 
@@ -17,28 +8,48 @@ import torch
 from torch import Tensor
 
 
-def apply_top_k(mix_weights: Tensor, top_k: int, abstained: Optional[Tensor] = None) -> tuple[Tensor, Tensor]:
-    """Zeros out every expert except the top-k by mix_weight, renormalizing
-    the rest to sum to 1. Returns (hard_mix_weights, selected_mask) where
-    selected_mask is (B, K) bool -- which experts counted as "selected" for
-    this example, used by load_balancing_loss.
+def proposed_expert_mask(
+    expert_probs: Tensor, top_k: int, top_expert: Optional[Tensor] = None,
+) -> Tensor:
+    """Rank raw probabilities, always including the router's reported argmax.
 
-    If `abstained` (B,) bool is given, per-example truncation is *skipped*
-    wherever abstained is True. JevStyleGate's abstain fallback is a
-    uniform distribution -- hard-selecting its top-k would deterministically
-    collapse that uniform hedge onto whichever expert torch.topk's tie-break
-    happens to prefer (lowest index), silently turning "spread the risk
-    across every expert" into "arbitrarily commit to expert 0." Abstained
-    examples keep their full (uniform) mix_weights regardless of top_k, and
-    count as selecting every expert for the load-balancing loss -- which
-    matches what they actually do to the forward pass.
+    An explicit argmax prevents ties or finite-precision rounding in
+    softmax from disagreeing with the decision used for calibration.
     """
-    _, topk_idx = mix_weights.topk(top_k, dim=-1)
-    mask = torch.zeros_like(mix_weights, dtype=torch.bool)
-    mask.scatter_(1, topk_idx, True)
+    if not 1 <= top_k <= expert_probs.shape[-1]:
+        raise ValueError("top_k must be between 1 and the number of experts")
+    if top_expert is None:
+        top_expert = expert_probs.argmax(dim=-1)
+    mask = torch.zeros_like(expert_probs, dtype=torch.bool)
+    mask.scatter_(1, top_expert[:, None], True)
+    if top_k > 1:
+        remaining = expert_probs.masked_fill(mask, float("-inf"))
+        # Stable ranking: prefer lower expert indices at exact ties.
+        others = remaining.argsort(dim=-1, descending=True, stable=True)[:, :top_k - 1]
+        mask.scatter_(1, others, True)
+    return mask
+
+
+def apply_top_k(
+    mix_weights: Tensor,
+    top_k: int,
+    abstained: Optional[Tensor] = None,
+    proposed_mask: Optional[Tensor] = None,
+) -> tuple[Tensor, Tensor]:
+    """Normalize proposed specialist weights; deferred rows execute all experts.
+
+    A precomputed raw-ranking mask makes dispatch independent of post-hoc
+    temperature scaling, even at probability-space ties.
+    """
+    mask = proposed_mask if proposed_mask is not None else proposed_expert_mask(mix_weights, top_k)
 
     hard = torch.where(mask, mix_weights, torch.zeros_like(mix_weights))
-    hard = hard / hard.sum(dim=-1, keepdim=True).clamp_min(1e-8)
+    normalizer = hard.sum(dim=-1, keepdim=True)
+    # Avoid 0/0 in reduced precision; normally a valid expert simplex and
+    # raw ranking guarantee positive selected mass.
+    normalized = hard / torch.where(normalizer > 0, normalizer, torch.ones_like(normalizer))
+    fallback = mask.to(hard.dtype) / mask.sum(dim=-1, keepdim=True).clamp_min(1)
+    hard = torch.where(normalizer > 0, normalized, fallback)
 
     if abstained is not None:
         abstained_col = abstained.unsqueeze(-1)
@@ -59,12 +70,14 @@ def load_balancing_loss(soft_mix_weights: Tensor, selected_mask: Tensor, num_exp
     across the batch (differentiable, so gradient can reach the router's
     logits even though the selection itself is discrete).
 
-    Minimized at 1.0 when both f and P are uniform (1/N each); grows toward
-    N when routing collapses onto a single expert. Add to the task loss
+    Equals 1.0 for balanced top-1 assignments and uniform probabilities,
+    and N for fully collapsed one-hot assignments. For top-k, f is
+    normalized by k so the loss remains on the same scale. Add to the task loss
     with a small coefficient (0.01 is the Switch Transformer default and
     this project's default too) -- too large and it fights the task loss
     directly instead of just discouraging collapse.
     """
     f = selected_mask.float().mean(dim=0)  # (K,)
+    f = f / f.sum().clamp_min(1e-8)
     p = soft_mix_weights.mean(dim=0)  # (K,)
     return num_experts * (f * p).sum()

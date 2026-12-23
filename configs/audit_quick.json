@@ -1,0 +1,14 @@
+{
+  "routers": [
+    "standard",
+    "standard_calibrated",
+    "standard_decoupled",
+    "jev",
+    "jev_decoupled"
+  ],
+  "seeds": 1,
+  "epochs": 8,
+  "n_train": 800,
+  "n_val": 100,
+  "n_test": 100
+}

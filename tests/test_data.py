@@ -23,11 +23,15 @@ def test_each_rule_is_actually_consistent_with_its_own_recurrence():
         assert recomputed == target
 
 
-def test_make_splits_are_disjoint_seeds_and_right_sizes():
+def test_make_splits_are_disjoint_inputs_and_right_sizes():
     train, val, test = make_splits(seed=0, n_train=100, n_val=20, n_test=20)
     assert len(train) == 100
     assert len(val) == 20
     assert len(test) == 20
+    sets = [{tuple(ex.input_ids.tolist()) for ex in ds.examples}
+            for ds in (train, val, test)]
+    assert [len(s) for s in sets] == [100, 20, 20]
+    assert not (sets[0] & sets[1] or sets[0] & sets[2] or sets[1] & sets[2])
 
 
 def test_rule_ids_are_roughly_balanced():
@@ -37,3 +41,10 @@ def test_rule_ids_are_roughly_balanced():
         counts[ex.rule_id] += 1
     for c in counts:
         assert 2000 / NUM_RULES * 0.5 < c < 2000 / NUM_RULES * 1.5
+
+
+def test_full_size_splits_are_unique_and_reproducible():
+    splits = make_splits(seed=4)
+    keys = [tuple(e.input_ids.tolist()) for ds in splits for e in ds.examples]
+    assert len(keys) == len(set(keys)) == 5000
+    assert keys == [tuple(e.input_ids.tolist()) for ds in make_splits(seed=4) for e in ds.examples]

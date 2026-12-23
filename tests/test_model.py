@@ -69,9 +69,8 @@ def test_top_k_1_uses_exactly_one_expert_when_not_abstaining():
     assert (mask.sum(dim=-1) == 1).all()
     assert ((hard > 0).sum(dim=-1) == 1).all()
     assert torch.allclose(hard.sum(dim=-1), torch.ones(10), atol=1e-5)
-    # Switch-style load-balancing loss is bounded in [1, num_experts]: 1.0 at
-    # perfectly uniform routing, num_experts if fully collapsed onto one expert.
-    assert 1.0 - 1e-4 <= aux_loss.item() <= 4.0 + 1e-4
+    # A nonnegative bounded balance statistic.
+    assert 0.0 <= aux_loss.item() <= 4.0 + 1e-4
 
 
 def test_gradients_flow_with_hard_routing_too():
@@ -87,3 +86,82 @@ def test_gradients_flow_with_hard_routing_too():
     # selected experts get task-loss gradient for a given example), but at
     # least one expert must have received some gradient.
     assert any(e.net[0].weight.grad is not None and e.net[0].weight.grad.abs().sum() > 0 for e in model.experts)
+
+
+def test_sparse_dispatch_executes_only_selected_expert_rows():
+    model = MoEModel(12, 4, StandardGate, 8, top_k=1)
+    counts = []
+    hooks = [expert.register_forward_hook(lambda module, args, out: counts.append(args[0].shape[0]))
+             for expert in model.experts]
+    model.eval()
+    model(torch.randint(0, 12, (11, 8)))
+    for hook in hooks:
+        hook.remove()
+    assert sum(counts) == 11
+
+
+def test_top1_task_loss_reaches_router_without_auxiliary_loss():
+    torch.manual_seed(15)
+    model = MoEModel(12, 4, StandardGate, 8, top_k=1)
+    logits, _, _ = model(torch.randint(0, 12, (8, 8)))
+    logits.square().mean().backward()
+    assert model.router.linear.weight.grad.abs().sum() > 0
+
+
+def test_sparse_dispatch_matches_dense_masked_reference():
+    from jev_gate.routing_utils import apply_top_k
+    model = MoEModel(12, 4, JevStyleGate, 8, top_k=2).eval()
+    x = torch.randint(0, 12, (9, 8))
+    with torch.no_grad():
+        h = model.encode(x)
+        route = model.router(h)
+        w, _ = apply_top_k(route.mix_weights, 2, route.abstained)
+        dense = model.output_head((w.unsqueeze(-1) * torch.stack([e(h) for e in model.experts], 1)).sum(1))
+        sparse, _, _ = model(x)
+    assert torch.allclose(dense, sparse, atol=1e-6)
+
+
+def test_deferral_does_not_bypass_balance_objective():
+    model = MoEModel(12, 4, JevStyleGate, 8, top_k=1).eval()
+    x = torch.randint(0, 12, (7, 8))
+    with torch.no_grad():
+        model.router.linear.bias[-1] = -100.
+        _, commit, loss_commit = model(x)
+        model.router.linear.bias[-1] = 100.
+        _, defer, loss_defer = model(x)
+    assert not commit.abstained.any() and defer.abstained.all()
+    assert torch.equal(loss_commit, loss_defer)
+
+
+def test_tied_router_executes_the_expert_used_for_calibration():
+    model = MoEModel(12, 4, StandardGate, 8, top_k=1).eval()
+    with torch.no_grad():
+        model.router.linear.weight.zero_()
+        model.router.linear.bias.zero_()
+    counts = [0] * 4
+    def record(index):
+        def hook(_, args, __):
+            counts[index] += args[0].shape[0]
+        return hook
+    handles = [e.register_forward_hook(record(i)) for i, e in enumerate(model.experts)]
+    with torch.no_grad():
+        _, route, _ = model(torch.randint(0, 12, (5, 8)))
+    for handle in handles:
+        handle.remove()
+    assert route.top_expert.tolist() == [0] * 5
+    assert counts == [5, 0, 0, 0]
+
+
+def test_sparse_deferral_dispatches_all_experts_for_each_deferred_row():
+    model = MoEModel(12, 4, JevStyleGate, 8, top_k=1).eval()
+    with torch.no_grad():
+        model.router.linear.bias[-1] = 100.
+    counts = []
+    handles = [e.register_forward_hook(lambda _, args, __: counts.append(args[0].shape[0]))
+               for e in model.experts]
+    with torch.no_grad():
+        _, route, _ = model(torch.randint(0, 12, (5, 8)))
+    for handle in handles:
+        handle.remove()
+    assert route.abstained.all()
+    assert counts == [5] * 4

@@ -1,7 +1,4 @@
-"""Evaluation metrics that only exist because the synthetic dataset carries
-ground-truth rule_id per example -- without it, none of these would be
-measurable and we'd be back to eyeballing plausibility.
-"""
+"""Permutation-aligned specialization and calibration metrics."""
 
 from __future__ import annotations
 

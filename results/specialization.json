@@ -1,0 +1,716 @@
+{
+  "config": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "epochs": 20,
+    "output": "results/specialization.json",
+    "rule_names": [
+      "increment",
+      "decrement",
+      "sum_last_two",
+      "copy_lag_two"
+    ],
+    "split": "experiments.protocol.fresh_splits",
+    "split_seed": 2027,
+    "n_train": 4000,
+    "n_calibration_unused": 500,
+    "n_policy_unused": 500,
+    "n_test": 1000,
+    "torch_version": "2.14.0",
+    "device": "cpu",
+    "aux_rule_weight": 1.0,
+    "balance_weight": 0.01,
+    "batch_size": 64,
+    "learning_rate": 0.001
+  },
+  "runs": [
+    {
+      "task_accuracy": 0.7260000109672546,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.3319999873638153,
+      "seed": 0,
+      "variant": "shared_single"
+    },
+    {
+      "task_accuracy": 0.7400000095367432,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.3799999952316284,
+      "route_rule_mapping": {
+        "0": 0,
+        "1": 1,
+        "2": 3,
+        "3": 2
+      },
+      "route_rule_agreement": 0.29100000858306885,
+      "expert_usage": [
+        0.36899998784065247,
+        0.1889999955892563,
+        0.36800000071525574,
+        0.07400000095367432
+      ],
+      "aligned_expert_accuracy": 0.30000001192092896,
+      "mean_non_aligned_expert_accuracy": 0.23733331263065338,
+      "aligned_specialization_gap": 0.06266669929027557,
+      "random_expert_expected_accuracy": 0.2529999911785126,
+      "functional_alignment": [
+        0,
+        2,
+        3,
+        1
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.33000001311302185,
+      "any_expert_correct_ceiling": 0.7620000243186951,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          0.5,
+          0.21199999749660492,
+          0.3720000088214874,
+          0.14800000190734863
+        ],
+        [
+          0.5559999942779541,
+          0.17599999904632568,
+          0.4000000059604645,
+          0.10400000214576721
+        ],
+        [
+          0.03200000151991844,
+          0.012000000104308128,
+          0.01600000075995922,
+          0.024000000208616257
+        ],
+        [
+          0.4480000138282776,
+          0.3959999978542328,
+          0.5,
+          0.15199999511241913
+        ]
+      ],
+      "seed": 0,
+      "variant": "task_only"
+    },
+    {
+      "task_accuracy": 0.7289999723434448,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.859000027179718,
+      "route_rule_mapping": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "route_rule_agreement": 0.8339999914169312,
+      "expert_usage": [
+        0.23999999463558197,
+        0.2750000059604645,
+        0.22200000286102295,
+        0.2630000114440918
+      ],
+      "aligned_expert_accuracy": 0.6549999713897705,
+      "mean_non_aligned_expert_accuracy": 0.15299999713897705,
+      "aligned_specialization_gap": 0.5019999742507935,
+      "random_expert_expected_accuracy": 0.2784999907016754,
+      "functional_alignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.6549999713897705,
+      "any_expert_correct_ceiling": 0.7509999871253967,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          0.8119999766349792,
+          0.6000000238418579,
+          0.19200000166893005,
+          0.024000000208616257
+        ],
+        [
+          0.5239999890327454,
+          0.8519999980926514,
+          0.164000004529953,
+          0.02800000086426735
+        ],
+        [
+          0.019999999552965164,
+          0.024000000208616257,
+          0.019999999552965164,
+          0.012000000104308128
+        ],
+        [
+          0.035999998450279236,
+          0.03999999910593033,
+          0.1720000058412552,
+          0.9359999895095825
+        ]
+      ],
+      "seed": 0,
+      "variant": "rule_supervised"
+    },
+    {
+      "task_accuracy": 0.6930000185966492,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.9309999942779541,
+      "route_rule_mapping": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "route_rule_agreement": 0.8930000066757202,
+      "expert_usage": [
+        0.26100000739097595,
+        0.25600001215934753,
+        0.20800000429153442,
+        0.2750000059604645
+      ],
+      "aligned_expert_accuracy": 0.7559999823570251,
+      "mean_non_aligned_expert_accuracy": 0.015333333984017372,
+      "aligned_specialization_gap": 0.7406666483730078,
+      "random_expert_expected_accuracy": 0.2004999965429306,
+      "functional_alignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.7559999823570251,
+      "any_expert_correct_ceiling": 0.7699999809265137,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          1.0,
+          0.0,
+          0.012000000104308128,
+          0.00800000037997961
+        ],
+        [
+          0.0,
+          1.0,
+          0.012000000104308128,
+          0.0
+        ],
+        [
+          0.012000000104308128,
+          0.00800000037997961,
+          0.04800000041723251,
+          0.035999998450279236
+        ],
+        [
+          0.004000000189989805,
+          0.02800000086426735,
+          0.06400000303983688,
+          0.9760000109672546
+        ]
+      ],
+      "seed": 0,
+      "variant": "oracle_train"
+    },
+    {
+      "task_accuracy": 0.7319999933242798,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.3540000021457672,
+      "seed": 1,
+      "variant": "shared_single"
+    },
+    {
+      "task_accuracy": 0.6970000267028809,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.36800000071525574,
+      "route_rule_mapping": {
+        "0": 3,
+        "1": 0,
+        "2": 1,
+        "3": 2
+      },
+      "route_rule_agreement": 0.35600000619888306,
+      "expert_usage": [
+        0.3930000066757202,
+        0.27000001072883606,
+        0.335999995470047,
+        0.0010000000474974513
+      ],
+      "aligned_expert_accuracy": 0.30399999022483826,
+      "mean_non_aligned_expert_accuracy": 0.22466665506362915,
+      "aligned_specialization_gap": 0.0793333351612091,
+      "random_expert_expected_accuracy": 0.24449999630451202,
+      "functional_alignment": [
+        1,
+        0,
+        3,
+        2
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.36399999260902405,
+      "any_expert_correct_ceiling": 0.734000027179718,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          0.6240000128746033,
+          0.3199999928474426,
+          0.3319999873638153,
+          0.0560000017285347
+        ],
+        [
+          0.6439999938011169,
+          0.18400000035762787,
+          0.31200000643730164,
+          0.02800000086426735
+        ],
+        [
+          0.024000000208616257,
+          0.02800000086426735,
+          0.019999999552965164,
+          0.004000000189989805
+        ],
+        [
+          0.4880000054836273,
+          0.30399999022483826,
+          0.4880000054836273,
+          0.0560000017285347
+        ]
+      ],
+      "seed": 1,
+      "variant": "task_only"
+    },
+    {
+      "task_accuracy": 0.7229999899864197,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.8640000224113464,
+      "route_rule_mapping": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "route_rule_agreement": 0.7749999761581421,
+      "expert_usage": [
+        0.22300000488758087,
+        0.3019999861717224,
+        0.2280000001192093,
+        0.24699999392032623
+      ],
+      "aligned_expert_accuracy": 0.6389999985694885,
+      "mean_non_aligned_expert_accuracy": 0.14933331310749054,
+      "aligned_specialization_gap": 0.489666685461998,
+      "random_expert_expected_accuracy": 0.27175000309944153,
+      "functional_alignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.6389999985694885,
+      "any_expert_correct_ceiling": 0.7519999742507935,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          0.7720000147819519,
+          0.5839999914169312,
+          0.14000000059604645,
+          0.06400000303983688
+        ],
+        [
+          0.515999972820282,
+          0.8240000009536743,
+          0.10400000214576721,
+          0.07999999821186066
+        ],
+        [
+          0.00800000037997961,
+          0.012000000104308128,
+          0.019999999552965164,
+          0.019999999552965164
+        ],
+        [
+          0.052000001072883606,
+          0.02800000086426735,
+          0.18400000035762787,
+          0.9399999976158142
+        ]
+      ],
+      "seed": 1,
+      "variant": "rule_supervised"
+    },
+    {
+      "task_accuracy": 0.6610000133514404,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.9129999876022339,
+      "route_rule_mapping": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "route_rule_agreement": 0.8899999856948853,
+      "expert_usage": [
+        0.20800000429153442,
+        0.3009999990463257,
+        0.24699999392032623,
+        0.24400000274181366
+      ],
+      "aligned_expert_accuracy": 0.753000020980835,
+      "mean_non_aligned_expert_accuracy": 0.016333334147930145,
+      "aligned_specialization_gap": 0.7366666868329048,
+      "random_expert_expected_accuracy": 0.2004999965429306,
+      "functional_alignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.753000020980835,
+      "any_expert_correct_ceiling": 0.7670000195503235,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.024000000208616257
+        ],
+        [
+          0.0,
+          1.0,
+          0.03200000151991844,
+          0.0
+        ],
+        [
+          0.019999999552965164,
+          0.012000000104308128,
+          0.035999998450279236,
+          0.02800000086426735
+        ],
+        [
+          0.052000001072883606,
+          0.012000000104308128,
+          0.01600000075995922,
+          0.9760000109672546
+        ]
+      ],
+      "seed": 1,
+      "variant": "oracle_train"
+    },
+    {
+      "task_accuracy": 0.7419999837875366,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.335999995470047,
+      "seed": 2,
+      "variant": "shared_single"
+    },
+    {
+      "task_accuracy": 0.7200000286102295,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.39800000190734863,
+      "route_rule_mapping": {
+        "0": 1,
+        "1": 0,
+        "2": 3,
+        "3": 2
+      },
+      "route_rule_agreement": 0.35499998927116394,
+      "expert_usage": [
+        0.42100000381469727,
+        0.3970000147819519,
+        0.0,
+        0.18199999630451202
+      ],
+      "aligned_expert_accuracy": 0.27000001072883606,
+      "mean_non_aligned_expert_accuracy": 0.25033333897590637,
+      "aligned_specialization_gap": 0.019666671752929688,
+      "random_expert_expected_accuracy": 0.2552500069141388,
+      "functional_alignment": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.34700000286102295,
+      "any_expert_correct_ceiling": 0.7490000128746033,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          0.5120000243186951,
+          0.492000013589859,
+          0.0560000017285347,
+          0.15600000321865082
+        ],
+        [
+          0.5239999890327454,
+          0.5120000243186951,
+          0.012000000104308128,
+          0.24400000274181366
+        ],
+        [
+          0.01600000075995922,
+          0.035999998450279236,
+          0.012000000104308128,
+          0.012000000104308128
+        ],
+        [
+          0.5600000023841858,
+          0.527999997138977,
+          0.052000001072883606,
+          0.36000001430511475
+        ]
+      ],
+      "seed": 2,
+      "variant": "task_only"
+    },
+    {
+      "task_accuracy": 0.7350000143051147,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.9269999861717224,
+      "route_rule_mapping": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "route_rule_agreement": 0.902999997138977,
+      "expert_usage": [
+        0.26499998569488525,
+        0.257999986410141,
+        0.2160000056028366,
+        0.26100000739097595
+      ],
+      "aligned_expert_accuracy": 0.7269999980926514,
+      "mean_non_aligned_expert_accuracy": 0.13466666638851166,
+      "aligned_specialization_gap": 0.5923333317041397,
+      "random_expert_expected_accuracy": 0.2827500104904175,
+      "functional_alignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.7269999980926514,
+      "any_expert_correct_ceiling": 0.7519999742507935,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          0.9800000190734863,
+          0.42399999499320984,
+          0.019999999552965164,
+          0.019999999552965164
+        ],
+        [
+          0.5920000076293945,
+          0.9599999785423279,
+          0.25200000405311584,
+          0.05999999865889549
+        ],
+        [
+          0.012000000104308128,
+          0.0,
+          0.024000000208616257,
+          0.02800000086426735
+        ],
+        [
+          0.00800000037997961,
+          0.03200000151991844,
+          0.1679999977350235,
+          0.9440000057220459
+        ]
+      ],
+      "seed": 2,
+      "variant": "rule_supervised"
+    },
+    {
+      "task_accuracy": 0.7129999995231628,
+      "rule_majority_baseline": 0.25,
+      "frozen_encoder_rule_probe_accuracy": 0.9449999928474426,
+      "route_rule_mapping": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "route_rule_agreement": 0.9300000071525574,
+      "expert_usage": [
+        0.28200000524520874,
+        0.23800000548362732,
+        0.2290000021457672,
+        0.25099998712539673
+      ],
+      "aligned_expert_accuracy": 0.7490000128746033,
+      "mean_non_aligned_expert_accuracy": 0.011333334259688854,
+      "aligned_specialization_gap": 0.7376666786149144,
+      "random_expert_expected_accuracy": 0.19574999809265137,
+      "functional_alignment": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "train_selected_functional_rule_dispatch_accuracy": 0.7490000128746033,
+      "any_expert_correct_ceiling": 0.7639999985694885,
+      "per_rule_per_expert_test_accuracy": [
+        [
+          1.0,
+          0.0,
+          0.00800000037997961,
+          0.012000000104308128
+        ],
+        [
+          0.0,
+          1.0,
+          0.004000000189989805,
+          0.0
+        ],
+        [
+          0.00800000037997961,
+          0.02800000086426735,
+          0.024000000208616257,
+          0.01600000075995922
+        ],
+        [
+          0.03200000151991844,
+          0.004000000189989805,
+          0.024000000208616257,
+          0.972000002861023
+        ]
+      ],
+      "seed": 2,
+      "variant": "oracle_train"
+    }
+  ],
+  "summary": {
+    "shared_single": {
+      "task_accuracy": {
+        "mean": 0.7333333293596903,
+        "std": 0.008082890652479087
+      },
+      "rule_majority_baseline": {
+        "mean": 0.25,
+        "std": 0.0
+      },
+      "frozen_encoder_rule_probe_accuracy": {
+        "mean": 0.3406666616598765,
+        "std": 0.0117189373493077
+      }
+    },
+    "task_only": {
+      "task_accuracy": {
+        "mean": 0.7190000216166178,
+        "std": 0.021517426459002186
+      },
+      "rule_majority_baseline": {
+        "mean": 0.25,
+        "std": 0.0
+      },
+      "frozen_encoder_rule_probe_accuracy": {
+        "mean": 0.38199999928474426,
+        "std": 0.015099669865290223
+      },
+      "route_rule_agreement": {
+        "mean": 0.33400000135103863,
+        "std": 0.037242442750147584
+      },
+      "aligned_expert_accuracy": {
+        "mean": 0.29133333762486774,
+        "std": 0.018583139776357716
+      },
+      "mean_non_aligned_expert_accuracy": {
+        "mean": 0.23744443555672964,
+        "std": 0.012833702777909125
+      },
+      "aligned_specialization_gap": {
+        "mean": 0.05388890206813812,
+        "std": 0.030786603801393076
+      },
+      "random_expert_expected_accuracy": {
+        "mean": 0.25091666479905445,
+        "std": 0.005669732677056437
+      },
+      "train_selected_functional_rule_dispatch_accuracy": {
+        "mean": 0.34700000286102295,
+        "std": 0.0169999897480011
+      },
+      "any_expert_correct_ceiling": {
+        "mean": 0.7483333547910055,
+        "std": 0.014011897969083292
+      }
+    },
+    "rule_supervised": {
+      "task_accuracy": {
+        "mean": 0.7289999922116598,
+        "std": 0.006000012159372205
+      },
+      "rule_majority_baseline": {
+        "mean": 0.25,
+        "std": 0.0
+      },
+      "frozen_encoder_rule_probe_accuracy": {
+        "mean": 0.8833333452542623,
+        "std": 0.03789896614473644
+      },
+      "route_rule_agreement": {
+        "mean": 0.8373333215713501,
+        "std": 0.06406508144232954
+      },
+      "aligned_expert_accuracy": {
+        "mean": 0.6736666560173035,
+        "std": 0.046875727357098114
+      },
+      "mean_non_aligned_expert_accuracy": {
+        "mean": 0.14566665887832642,
+        "std": 0.009701083394584099
+      },
+      "aligned_specialization_gap": {
+        "mean": 0.527999997138977,
+        "std": 0.05605453554612527
+      },
+      "random_expert_expected_accuracy": {
+        "mean": 0.27766666809717816,
+        "std": 0.005547148868811435
+      },
+      "train_selected_functional_rule_dispatch_accuracy": {
+        "mean": 0.6736666560173035,
+        "std": 0.046875727357098114
+      },
+      "any_expert_correct_ceiling": {
+        "mean": 0.7516666452089945,
+        "std": 0.0005773428360339612
+      }
+    },
+    "oracle_train": {
+      "task_accuracy": {
+        "mean": 0.6890000104904175,
+        "std": 0.026229748170774912
+      },
+      "rule_majority_baseline": {
+        "mean": 0.25,
+        "std": 0.0
+      },
+      "frozen_encoder_rule_probe_accuracy": {
+        "mean": 0.9296666582425436,
+        "std": 0.01604161533826441
+      },
+      "route_rule_agreement": {
+        "mean": 0.9043333331743876,
+        "std": 0.022278546772570355
+      },
+      "aligned_expert_accuracy": {
+        "mean": 0.7526666720708212,
+        "std": 0.0035118704860180924
+      },
+      "mean_non_aligned_expert_accuracy": {
+        "mean": 0.014333334130545458,
+        "std": 0.0026457512167267576
+      },
+      "aligned_specialization_gap": {
+        "mean": 0.7383333379402757,
+        "std": 0.002081645760604827
+      },
+      "random_expert_expected_accuracy": {
+        "mean": 0.19891666372617087,
+        "std": 0.0027424128839190222
+      },
+      "train_selected_functional_rule_dispatch_accuracy": {
+        "mean": 0.7526666720708212,
+        "std": 0.0035118704860180924
+      },
+      "any_expert_correct_ceiling": {
+        "mean": 0.7669999996821085,
+        "std": 0.0029999911785619166
+      }
+    }
+  }
+}

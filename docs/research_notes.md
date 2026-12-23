@@ -1,4 +1,6 @@
-# Research notes
+# Historical research notes (superseded)
+
+> **Historical protocol only:** the original experiment sampled repeated contexts across splits and fitted temperatures against unaligned rule IDs. It also measured abstention confidence against a different event. The findings below are preserved for provenance, not current evidence. See the [corrected audit](audit.md) for the disjoint-split experiments.
 
 The full analysis behind the results in the [README](../README.md): what is open, what each experiment showed, and what changed along the way.
 
