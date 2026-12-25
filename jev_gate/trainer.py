@@ -39,8 +39,16 @@ class TrainResult:
     expert_alignment: dict[int, int] = field(default_factory=dict)
     expert_purity: float = 0.0  # fraction of examples routed to the "correct" (aligned) expert
     abstain_rate: float = 0.0
-    ece: float = 0.0
+    ece: float = 0.0  # all-input counterfactual top-expert ECE
     ece_table: list[dict] = field(default_factory=list)
+    committed_ece: Optional[float] = None
+    committed_task_accuracy: Optional[float] = None
+    deferred_task_accuracy: Optional[float] = None
+    committed_purity: Optional[float] = None
+    deferred_purity: Optional[float] = None
+    mean_experts_executed: float = 0.0
+    routing_nll: float = 0.0
+    routing_brier: float = 0.0
     temperature: float = 1.0
     top_k: Optional[int] = None
     final_aux_loss: float = 0.0  # load-balancing loss on the test split; 0 when top_k is None
@@ -85,6 +93,8 @@ def train_router(
         vocab_size=VOCAB_SIZE, num_experts=NUM_RULES, router_factory=router_factory, seq_len=SEQ_LEN,
         top_k=top_k,
     ).to(device)
+    if hasattr(model.router, "abstention_enabled"):
+        model.router.abstention_enabled = False  # fit deferral only after task training
     opt = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=lr)
 
     result = TrainResult(router_name=router_name, seed=seed, epochs=epochs, top_k=top_k)
@@ -108,15 +118,21 @@ def train_router(
         if log:
             log(f"  epoch {epoch + 1}/{epochs}  loss={avg_loss:.4f}")
 
-    # Post-hoc calibration on a held-out split the model never trained on --
-    # only for configs registered as calibrated (see CALIBRATED_ROUTERS in
-    # routers.py). "standard" deliberately skips this to stay a clean
-    # no-calibration control; "standard_calibrated" and both jev configs
-    # apply it identically via the same _fit_temperature routine.
+    # Freeze the rule-to-expert permutation using training inputs only.
+    model.eval()
+    h_train, rule_train = _collect_hidden_states(model, train_ds, device)
+    with torch.no_grad():
+        train_top = model.router(h_train).top_expert
+    alignment, _ = best_expert_alignment(train_top, rule_train, NUM_RULES, NUM_RULES)
+    mapping = torch.tensor([alignment[r] for r in range(NUM_RULES)], device=device)
+    result.expert_alignment = alignment
+
     if router_name in CALIBRATED_ROUTERS:
-        model.eval()
         h_val, rule_val = _collect_hidden_states(model, val_ds, device)
-        model.router.fit_temperature(h_val, rule_val)
+        aligned_val = mapping[rule_val]
+        model.router.fit_temperature(h_val, aligned_val)
+        if hasattr(model.router, "fit_abstention"):
+            model.router.fit_abstention(h_val, aligned_val)
         result.temperature = model.router.temperature.item()
 
     # Evaluation on held-out test split.
@@ -125,6 +141,7 @@ def train_router(
     total_loss = total_correct = total_n = 0
     aux_loss_sum = 0.0
     all_top_expert, all_rule_id, all_confidence, all_abstained = [], [], [], []
+    task_correct, expert_counts, probabilities = [], [], []
     with torch.no_grad():
         for batch in test_loader:
             input_ids = batch["input_ids"].to(device)
@@ -140,6 +157,9 @@ def train_router(
             all_rule_id.append(rule_id)
             all_confidence.append(router_out.confidence)
             all_abstained.append(router_out.abstained)
+            task_correct.append(logits.argmax(dim=-1) == target)
+            expert_counts.append(torch.where(router_out.abstained, NUM_RULES, top_k or NUM_RULES))
+            probabilities.append(router_out.calibrated_probs)
 
     result.test_loss = total_loss / total_n
     result.test_accuracy = total_correct / total_n
@@ -150,15 +170,24 @@ def train_router(
     confidence = torch.cat(all_confidence)
     abstained = torch.cat(all_abstained)
 
-    alignment, purity = best_expert_alignment(top_expert, rule_id, NUM_RULES, NUM_RULES)
-    result.expert_alignment = alignment
-    result.expert_purity = purity
+    correct = top_expert == mapping[rule_id]
+    result.expert_purity = correct.float().mean().item()
     result.abstain_rate = abstained.float().mean().item()
-
-    aligned_expert_for_example = torch.tensor(
-        [alignment[r.item()] for r in rule_id], device=top_expert.device
-    )
-    correct = (top_expert == aligned_expert_for_example)
+    # Overall ECE is for the counterfactual top expert, even on deferred
+    # examples; committed ECE is the actual routing confidence metric.
     result.ece, result.ece_table = expected_calibration_error(confidence, correct)
-
+    task_correct = torch.cat(task_correct)
+    probs = torch.cat(probabilities)
+    aligned = mapping[rule_id]
+    result.routing_nll = F.nll_loss(probs.clamp_min(1e-12).log(), aligned).item()
+    result.routing_brier = ((probs - F.one_hot(aligned, NUM_RULES)) ** 2).sum(-1).mean().item()
+    result.mean_experts_executed = torch.cat(expert_counts).float().mean().item()
+    committed = ~abstained
+    if committed.any():
+        result.committed_ece, _ = expected_calibration_error(confidence[committed], correct[committed])
+        result.committed_task_accuracy = task_correct[committed].float().mean().item()
+        result.committed_purity = correct[committed].float().mean().item()
+    if abstained.any():
+        result.deferred_task_accuracy = task_correct[abstained].float().mean().item()
+        result.deferred_purity = correct[abstained].float().mean().item()
     return result

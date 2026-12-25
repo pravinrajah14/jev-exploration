@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Entrypoint: run the standard-gate vs. Jev-style-gate comparison.
+"""Run the router calibration comparison and save per-seed metrics and plots.
 
-    python train.py --config configs/quick.json      # fast sanity check
-    python train.py --config configs/compare.json     # the README's numbers
-    python train.py --config configs/jev.json --seeds 5  # config + CLI override
-
-Writes results/<config-name>.json and, when more than one router ran,
-assets/<config-name>.png (accuracy + ECE bar chart, mean +/- std over seeds).
+    python train.py --config configs/audit_quick.json
+    python train.py --config configs/audit_soft.json --device cpu
+    python train.py --config configs/audit_hard.json --device cpu
 """
 
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
+import platform
+import torch
 import json
 import statistics
 import time
@@ -49,6 +49,8 @@ def load_config(args: argparse.Namespace) -> tuple[dict, str]:
     if args.routers:
         config["routers"] = [r.strip() for r in args.routers.split(",") if r.strip()]
 
+    if not name.startswith("audit_"):
+        name = "v2_" + name  # never overwrite legacy results
     return config, name
 
 
@@ -102,7 +104,17 @@ def main() -> int:
             "abstain_mean": statistics.mean(r.abstain_rate for r in results),
             "ece_mean": statistics.mean(r.ece for r in results),
             "temperature_mean": statistics.mean(r.temperature for r in results),
+            "accuracy_std": statistics.stdev(r.test_accuracy for r in results) if n > 1 else 0.0,
+            "ece_std": statistics.stdev(r.ece for r in results) if n > 1 else 0.0,
+            "routing_nll_mean": statistics.mean(r.routing_nll for r in results),
+            "routing_brier_mean": statistics.mean(r.routing_brier for r in results),
+            "mean_experts_executed": statistics.mean(r.mean_experts_executed for r in results),
         }
+        for metric in ("committed_ece", "committed_task_accuracy", "deferred_task_accuracy",
+                       "committed_purity", "deferred_purity"):
+            values = [getattr(r, metric) for r in results if getattr(r, metric) is not None]
+            row[metric + "_mean"] = statistics.mean(values) if values else None
+            row[metric + "_n"] = len(values)
         summary[router_name] = row
         print(f"{router_name:<10} {n:>3} {row['accuracy_mean']:>10.3f} {row['purity_mean']:>8.3f} "
               f"{row['abstain_mean']:>9.3f} {row['ece_mean']:>8.4f} {row['temperature_mean']:>7.3f}")
@@ -110,7 +122,9 @@ def main() -> int:
     results_path = Path("results") / f"{name}.json"
     results_path.parent.mkdir(parents=True, exist_ok=True)
     results_path.write_text(json.dumps({
-        "config": config, "summary": summary, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "protocol": "disjoint-v2", "torch": torch.__version__, "python": platform.python_version(),
+        "device": args.device or "auto", "config": config,
+        "runs": {name: [asdict(r) for r in rows] for name, rows in results_by_router.items()}, "summary": summary, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }, indent=2))
     print(f"\nWrote {results_path}")
 

@@ -1,19 +1,4 @@
-"""Small MoE model: embed -> tiny transformer encoder -> pooled state ->
-router -> weighted mixture of expert MLPs -> output head.
-
-Routing happens once per example (on the pooled context), not per token --
-this mirrors how Jev/System-One itself works (one decision over a whole
-"state"), and keeps the routing decision directly tied to the ground-truth
-rule_id each example carries for evaluation.
-
-`top_k` switches mixing from soft (every expert contributes, weighted by
-the router's full probability distribution -- the original design) to hard
-top-k (only the k highest-weight experts contribute, renormalized; the
-rest get exactly zero gradient for that example) -- see
-jev_gate/routing_utils.py for why abstained examples are exempted from
-truncation, and for the load-balancing auxiliary loss `forward` returns
-alongside the logits.
-"""
+"""Pooled-context transformer with per-example expert dispatch."""
 
 from __future__ import annotations
 
@@ -23,7 +8,7 @@ import torch
 from torch import Tensor, nn
 
 from jev_gate.routers import Router, RouterOutput
-from jev_gate.routing_utils import apply_top_k, load_balancing_loss
+from jev_gate.routing_utils import apply_top_k, load_balancing_loss, proposed_expert_mask
 
 
 class Expert(nn.Module):
@@ -79,13 +64,31 @@ class MoEModel(nn.Module):
         router_out = self.router(h)
 
         if self.top_k is not None:
-            mixing_weights, selected_mask = apply_top_k(router_out.mix_weights, self.top_k, router_out.abstained)
-            aux_loss = load_balancing_loss(router_out.mix_weights, selected_mask, self.num_experts)
+            # Use the same raw expert choices for dispatch, aligned labels,
+            # and balancing. Calibrated weights may round into exact ties.
+            proposed_mask = proposed_expert_mask(
+                router_out.expert_probs, self.top_k, router_out.top_expert,
+            )
+            mixing_weights, selected_mask = apply_top_k(
+                router_out.mix_weights, self.top_k, router_out.abstained,
+                proposed_mask=proposed_mask,
+            )
+            # Balance the proposed specialist choices even when deferring.
+            aux_loss = load_balancing_loss(router_out.expert_probs, proposed_mask, self.num_experts)
+            # Normalized top-1 weights have zero task gradient. Use the
+            # selected probability as a straight-through gradient surrogate.
+            if self.training and self.top_k == 1:
+                selected = selected_mask & ~router_out.abstained[:, None]
+                surrogate = router_out.expert_probs * selected
+                mixing_weights = mixing_weights + (surrogate - surrogate.detach())
+            mixed = torch.zeros_like(h)
+            for i, expert in enumerate(self.experts):
+                indices = selected_mask[:, i].nonzero(as_tuple=True)[0]
+                if indices.numel():
+                    contribution = expert(h[indices]) * mixing_weights[indices, i, None]
+                    mixed = mixed.index_add(0, indices, contribution)
         else:
-            mixing_weights = router_out.mix_weights
             aux_loss = torch.zeros((), device=h.device)
-
-        expert_outs = torch.stack([expert(h) for expert in self.experts], dim=1)  # (B, K, D)
-        mixed = (mixing_weights.unsqueeze(-1) * expert_outs).sum(dim=1)  # (B, D)
-        logits = self.output_head(mixed)
-        return logits, router_out, aux_loss
+            expert_outs = torch.stack([expert(h) for expert in self.experts], dim=1)
+            mixed = (router_out.mix_weights.unsqueeze(-1) * expert_outs).sum(dim=1)
+        return self.output_head(mixed), router_out, aux_loss

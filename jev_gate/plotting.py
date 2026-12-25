@@ -20,9 +20,9 @@ def plot_router_comparison(results_by_router: dict[str, list], out_path: str | P
     routers = list(results_by_router)
     colors = [_PALETTE[i % len(_PALETTE)] for i in range(len(routers))]
     acc_mean = [statistics.mean(r.test_accuracy for r in results_by_router[name]) for name in routers]
-    acc_std = [statistics.pstdev(r.test_accuracy for r in results_by_router[name]) if len(results_by_router[name]) > 1 else 0.0 for name in routers]
+    acc_std = [statistics.stdev(r.test_accuracy for r in results_by_router[name]) if len(results_by_router[name]) > 1 else 0.0 for name in routers]
     ece_mean = [statistics.mean(r.ece for r in results_by_router[name]) for name in routers]
-    ece_std = [statistics.pstdev(r.ece for r in results_by_router[name]) if len(results_by_router[name]) > 1 else 0.0 for name in routers]
+    ece_std = [statistics.stdev(r.ece for r in results_by_router[name]) if len(results_by_router[name]) > 1 else 0.0 for name in routers]
 
     fig, axes = plt.subplots(1, 2, figsize=(max(8, 2 * len(routers)), 4))
 
@@ -35,7 +35,7 @@ def plot_router_comparison(results_by_router: dict[str, list], out_path: str | P
         label.set_ha("right")
 
     axes[1].bar(routers, ece_mean, yerr=ece_std, capsize=4, color=colors)
-    axes[1].set_title("Calibration error (ECE, lower is better)")
+    axes[1].set_title("Top-expert ECE (all inputs)")
     axes[1].set_ylabel("ECE")
     axes[1].set_ylim(0, max(ece_mean, default=0.1) * 1.3 + 0.01)
     for label in axes[1].get_xticklabels():

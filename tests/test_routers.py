@@ -133,7 +133,7 @@ def test_coupled_gate_mixture_does_change_with_temperature():
     confirming the two configs are actually behaviorally different, not
     just differently named."""
     torch.manual_seed(2)
-    gate = JevStyleGate(hidden_dim=6, num_experts=4, decouple=False)
+    gate = JevStyleGate(hidden_dim=6, num_experts=4, decouple=False).eval()
     h = torch.randn(30, 6)
 
     with torch.no_grad():
@@ -142,3 +142,26 @@ def test_coupled_gate_mixture_does_change_with_temperature():
         out_after = gate(h)
 
     assert not torch.allclose(out_before.mix_weights, out_after.mix_weights, atol=1e-3)
+
+
+def test_deferral_does_not_change_meaning_of_expert_confidence():
+    gate = JevStyleGate(4, 3, decouple=True)
+    h = torch.zeros(2, 4)
+    with torch.no_grad():
+        gate.linear.weight.zero_()
+        gate.linear.bias.copy_(torch.tensor([2., 1., 0., -100.]))
+        commit = gate(h)
+        gate.linear.bias[-1] = 100.
+        defer = gate(h)
+    assert not commit.abstained.any() and defer.abstained.all()
+    assert torch.equal(commit.confidence, defer.confidence)
+    assert torch.equal(commit.top_expert, defer.top_expert)
+
+
+def test_validation_fit_does_not_change_expert_weights():
+    gate = JevStyleGate(4, 3)
+    h = torch.randn(30, 4)
+    labels = torch.arange(30) % 3
+    before = gate.linear.weight[:3].detach().clone()
+    gate.fit_abstention(h, labels, steps=10)
+    assert torch.equal(before, gate.linear.weight[:3])
